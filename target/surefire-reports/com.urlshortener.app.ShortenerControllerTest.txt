@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.urlshortener.app.ShortenerControllerTest
 -------------------------------------------------------------------------------
-Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 63.41 s -- in com.urlshortener.app.ShortenerControllerTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 33.08 s -- in com.urlshortener.app.ShortenerControllerTest

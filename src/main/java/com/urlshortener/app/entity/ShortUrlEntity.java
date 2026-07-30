@@ -12,9 +12,15 @@ import java.time.Instant;
 @Entity
 @Table(
     name = "short_urls",
-    uniqueConstraints = @UniqueConstraint(name = "uk_short_urls_short_key", columnNames = "short_key")
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uk_short_urls_short_key", columnNames = "short_key"),
+        @UniqueConstraint(name = "uk_short_urls_original_url", columnNames = "original_url")
+    }
 )
 public class ShortUrlEntity {
+
+    public static final String SHORT_KEY_CONSTRAINT = "uk_short_urls_short_key";
+    public static final String ORIGINAL_URL_CONSTRAINT = "uk_short_urls_original_url";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

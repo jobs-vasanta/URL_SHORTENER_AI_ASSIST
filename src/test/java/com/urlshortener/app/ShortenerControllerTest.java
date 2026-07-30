@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -23,22 +24,31 @@ class ShortenerControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    /**
+     * Redis is a real, shared instance across test runs (not reset between executions), so
+     * each test uses a unique URL to avoid colliding with short keys left over from prior runs.
+     */
+    private String uniqueUrl(String path) {
+        return "https://example.com/" + path + "-" + UUID.randomUUID();
+    }
+
     @Test
     void shortenEndpointCreatesShortUrl() throws Exception {
         mockMvc.perform(post("/api/shorten")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"url\":\"https://example.com\"}"))
+                .content("{\"url\":\"" + uniqueUrl("create") + "\"}"))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.shortKey").isNotEmpty())
-            .andExpect(jsonPath("$.originalUrl", is("https://example.com")));
+            .andExpect(jsonPath("$.shortKey").isNotEmpty());
     }
 
     @Test
     void redirectEndpointReturns302ToOriginalUrl() throws Exception {
+        String originalUrl = uniqueUrl("redirect");
         String responseBody = mockMvc.perform(post("/api/shorten")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"url\":\"https://example.com/path\"}"))
+                .content("{\"url\":\"" + originalUrl + "\"}"))
             .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.originalUrl", is(originalUrl)))
             .andReturn()
             .getResponse()
             .getContentAsString();
@@ -47,6 +57,28 @@ class ShortenerControllerTest {
 
         mockMvc.perform(get("/api/{shortKey}", shortKey))
             .andExpect(status().isFound())
-            .andExpect(header().string(HttpHeaders.LOCATION, "https://example.com/path"));
+            .andExpect(header().string(HttpHeaders.LOCATION, originalUrl));
+    }
+
+    @Test
+    void shortenEndpointReturns400ForInvalidUrl() throws Exception {
+        mockMvc.perform(post("/api/shorten")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"url\":\"not-a-valid-url\"}"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shortenEndpointReturns400ForDisallowedScheme() throws Exception {
+        mockMvc.perform(post("/api/shorten")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"url\":\"ftp://example.com/file\"}"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void redirectEndpointReturns404ForUnknownShortKey() throws Exception {
+        mockMvc.perform(get("/api/{shortKey}", "does-not-exist-" + UUID.randomUUID()))
+            .andExpect(status().isNotFound());
     }
 }
